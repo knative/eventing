@@ -53,9 +53,9 @@ require (
 	k8s.io/code-generator v0.36.5
 	k8s.io/klog/v2 v2.140.0
 	k8s.io/utils v0.0.0-20260210185600-b8788abfbbc2
-	knative.dev/hack v0.0.0-20261023132104-4a15c76c8f70
-	knative.dev/hack/schema v0.0.0-20261023132104-4a15c76c8f70
-	knative.dev/pkg v0.0.0-20261026113028-cfa0ac991c5a
+	knative.dev/hack v0.0.0-20261120143359-198a0ce7d4fb
+	knative.dev/hack/schema v0.0.0-20261120143359-198a0ce7d4fb
+	knative.dev/pkg v0.0.0-20261128164806-08c708b0ca6b
 	knative.dev/reconciler-test v0.0.0-20261026141430-d915e180051b
 	sigs.k8s.io/randfill v1.0.0
 	sigs.k8s.io/yaml v1.6.0
