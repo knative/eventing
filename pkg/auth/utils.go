@@ -22,7 +22,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-jose/go-jose/v3/jwt"
+	"github.com/go-jose/go-jose/v4"
+	"github.com/go-jose/go-jose/v4/jwt"
 )
 
 const (
@@ -46,7 +47,24 @@ func SetAuthHeader(jwt string, header http.Header) {
 
 // GetJWTExpiry returns the expiry time of the token in UTC
 func GetJWTExpiry(token string) (time.Time, error) {
-	t, err := jwt.ParseSigned(token)
+	t, err := jwt.ParseSigned(token, []jose.SignatureAlgorithm{
+		jose.ES256,
+		jose.ES384,
+		jose.ES512,
+		jose.EdDSA,
+		jose.HS256,
+		jose.HS384,
+		jose.HS512,
+		jose.RS256,
+		jose.RS384,
+		jose.RS512,
+		jose.PS256,
+		jose.PS384,
+		jose.PS512,
+		jose.MLDSA44,
+		jose.MLDSA65,
+		jose.MLDSA87,
+	})
 	if err != nil {
 		return time.Time{}, err
 	}

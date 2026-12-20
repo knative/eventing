@@ -40,17 +40,12 @@ var RandReader = rand.Reader
 
 const (
 	// RFC7518 recommends a minimum of 1,000 iterations:
-	// 	- https://tools.ietf.org/html/rfc7518#section-4.8.1.2
-	//
+	// https://tools.ietf.org/html/rfc7518#section-4.8.1.2
 	// NIST recommends a minimum of 10,000:
-	// 	- https://pages.nist.gov/800-63-3/sp800-63b.html
-	//
-	// 1Password increased in 2023 from 100,000 to 650,000:
-	//  - https://support.1password.com/pbkdf2/
-	//
-	// OWASP recommended 600,000 in Dec 2022:
-	//	- https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2
-	defaultP2C = 600000
+	// https://pages.nist.gov/800-63-3/sp800-63b.html
+	// 1Password uses 100,000:
+	// https://support.1password.com/pbkdf2/
+	defaultP2C = 100000
 	// Default salt size: 128 bits
 	defaultP2SSize = 16
 )
@@ -364,21 +359,11 @@ func (ctx *symmetricKeyCipher) encryptKey(cek []byte, alg KeyAlgorithm) (recipie
 
 // Decrypt the content encryption key.
 func (ctx *symmetricKeyCipher) decryptKey(headers rawHeader, recipient *recipientInfo, generator keyGenerator) ([]byte, error) {
-	if recipient == nil {
-		return nil, fmt.Errorf("go-jose/go-jose: missing recipient")
-	}
-
-	alg := headers.getAlgorithm()
-	if alg == DIRECT {
-		return bytes.Clone(ctx.key), nil
-	}
-
-	encryptedKey := recipient.encryptedKey
-	if len(encryptedKey) == 0 {
-		return nil, fmt.Errorf("go-jose/go-jose: missing JWE Encrypted Key")
-	}
-
-	switch alg {
+	switch headers.getAlgorithm() {
+	case DIRECT:
+		cek := make([]byte, len(ctx.key))
+		copy(cek, ctx.key)
+		return cek, nil
 	case A128GCMKW, A192GCMKW, A256GCMKW:
 		aead := newAESGCM(len(ctx.key))
 
@@ -393,7 +378,7 @@ func (ctx *symmetricKeyCipher) decryptKey(headers rawHeader, recipient *recipien
 
 		parts := &aeadParts{
 			iv:         iv.bytes(),
-			ciphertext: encryptedKey,
+			ciphertext: recipient.encryptedKey,
 			tag:        tag.bytes(),
 		}
 
@@ -409,7 +394,7 @@ func (ctx *symmetricKeyCipher) decryptKey(headers rawHeader, recipient *recipien
 			return nil, err
 		}
 
-		cek, err := josecipher.KeyUnwrap(block, encryptedKey)
+		cek, err := josecipher.KeyUnwrap(block, recipient.encryptedKey)
 		if err != nil {
 			return nil, err
 		}
@@ -450,7 +435,7 @@ func (ctx *symmetricKeyCipher) decryptKey(headers rawHeader, recipient *recipien
 			return nil, err
 		}
 
-		cek, err := josecipher.KeyUnwrap(block, encryptedKey)
+		cek, err := josecipher.KeyUnwrap(block, recipient.encryptedKey)
 		if err != nil {
 			return nil, err
 		}
