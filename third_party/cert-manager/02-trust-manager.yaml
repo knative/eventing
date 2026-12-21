@@ -643,6 +643,7 @@ rules:
   - "get"
   - "list"
   - "watch"
+
 ---
 # Source: trust-manager/templates/role.yaml
 kind: Role
@@ -688,6 +689,7 @@ subjects:
 - kind: ServiceAccount
   name: trust-manager
   namespace: cert-manager
+
 ---
 # Source: trust-manager/templates/rolebinding.yaml
 kind: RoleBinding
@@ -756,6 +758,8 @@ spec:
       name: webhook
   selector:
     app: trust-manager
+
+
 ---
 # Source: trust-manager/templates/deployment.yaml
 apiVersion: apps/v1
@@ -892,6 +896,8 @@ spec:
     name: trust-manager
     kind: Issuer
     group: cert-manager.io
+
+
 ---
 # Source: trust-manager/templates/certificate.yaml
 apiVersion: cert-manager.io/v1
