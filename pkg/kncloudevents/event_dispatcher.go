@@ -231,7 +231,10 @@ func (d *Dispatcher) SendMessage(ctx context.Context, message binding.Message, d
 }
 
 func (d *Dispatcher) send(ctx context.Context, message binding.Message, destination duckv1.Addressable, config *senderConfig) (*DispatchInfo, error) {
-	dispatchExecutionInfo := &DispatchInfo{}
+	dispatchExecutionInfo := &DispatchInfo{
+		Duration:     NoDuration,
+		ResponseCode: NoResponse,
+	}
 
 	// All messages that should be finished at the end of this function
 	// are placed in this slice

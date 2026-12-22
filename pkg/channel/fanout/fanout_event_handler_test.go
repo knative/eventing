@@ -668,6 +668,37 @@ func TestFanoutDoesNotRecordDispatchDurationWhenTokenRequestFails(t *testing.T) 
 	}
 }
 
+func TestFanoutDoesNotRecordDispatchDurationWithoutSubscriberURL(t *testing.T) {
+	reply := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer reply.Close()
+
+	sub := Subscription{
+		Name:      "reply-only",
+		Namespace: "channelnamespace",
+		Reply:     &duckv1.Addressable{URL: apis.HTTP(reply.Listener.Addr().String())},
+	}
+	reader := metric.NewManualReader()
+	mp := metric.NewMeterProvider(metric.WithReader(reader))
+	defer mp.Shutdown(context.Background())
+	dispatcher := kncloudevents.NewDispatcher(eventingtls.NewDefaultClientConfig(), nil)
+	h, err := NewFanoutEventHandler(zap.NewNop(), Config{}, nil, nil, nil, dispatcher, mp, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	info, err := h.makeFanoutRequest(t.Context(), makeCloudEvent(), nil, sub)
+	if err == nil {
+		t.Fatal("Expected an error for a Subscription without a subscriber URL")
+	}
+
+	h.recordDispatchDuration(t.Context(), sub, info)
+	if points := dispatchDurationPoints(t, reader); len(points) != 0 {
+		t.Errorf("Expected no dispatch duration samples, got %v", points)
+	}
+}
+
 func dispatchDurationPoints(t *testing.T, reader *metric.ManualReader) []metricdata.HistogramDataPoint[float64] {
 	t.Helper()
 	var rm metricdata.ResourceMetrics
