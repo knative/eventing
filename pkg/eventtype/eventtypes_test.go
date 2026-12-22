@@ -19,6 +19,7 @@ package eventtype
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -212,6 +213,22 @@ func TestEventTypeAutoHandler_GenerateEventTypeNameUnique(t *testing.T) {
 				namespace:   "default",
 				eventType:   "com.example.organization.events.typeA",
 				eventSource: "events.source.B",
+			},
+			expectedUnique: true,
+		},
+		{
+			name: "Addressable name close to the max length",
+			eventTypeA: eventTypeMock{
+				name:        strings.Repeat("a", 240),
+				namespace:   "default",
+				eventType:   "com.example.organization.events.typeA",
+				eventSource: "events.source.A",
+			},
+			eventTypeB: eventTypeMock{
+				name:        strings.Repeat("a", 240),
+				namespace:   "default",
+				eventType:   "com.example.organization.events.typeB",
+				eventSource: "events.source.A",
 			},
 			expectedUnique: true,
 		},

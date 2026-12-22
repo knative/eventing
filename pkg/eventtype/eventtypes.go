@@ -20,6 +20,7 @@ import (
 	"context"
 	"crypto/md5" //nolint:gosec
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/cloudevents/sdk-go/v2/event"
@@ -28,6 +29,7 @@ import (
 	apierrs "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	"knative.dev/eventing/pkg/apis/eventing/v1beta3"
 	"knative.dev/eventing/pkg/apis/feature"
@@ -49,6 +51,10 @@ type EventTypeAutoHandler struct {
 func generateEventTypeName(name, namespace, eventType, eventSource string) string {
 	suffixParts := eventType + eventSource + namespace + name
 	suffix := md5.Sum([]byte(suffixParts)) //nolint:gosec
+	// Shorten the name, not the hash, so that long names still produce unique results.
+	if maxNameLen := validation.DNS1123SubdomainMaxLength - len("et--") - 2*md5.Size; len(name) > maxNameLen {
+		name = strings.TrimRight(name[:maxNameLen], "-.")
+	}
 	return utils.ToDNS1123Subdomain(fmt.Sprintf("%s-%s-%x", "et", name, suffix))
 }
 
