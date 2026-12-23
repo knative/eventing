@@ -19,11 +19,14 @@ package requestreply
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgotesting "k8s.io/client-go/testing"
 	"k8s.io/utils/ptr"
@@ -184,4 +187,60 @@ func TestReconcile(t *testing.T) {
 		false,
 		logger,
 	))
+}
+
+// All RequestReplies share one secret, so a key that belongs to another one must
+// not stop the reconciler from creating the missing key.
+func TestReconcileAesSecretKeys(t *testing.T) {
+	tests := []struct {
+		name     string
+		existing string
+		want     []string
+	}{
+		{
+			name:     "keeps its own key",
+			existing: "shop.orders.key-0",
+			want:     []string{"shop.orders.key-0"},
+		},
+		{
+			name:     "other RequestReply with an unrelated name",
+			existing: "shop.payments.key-0",
+			want:     []string{"shop.orders.key-0", "shop.payments.key-0"},
+		},
+		{
+			name:     "other RequestReply with a longer name",
+			existing: "shop.orders-eu.key-0",
+			want:     []string{"shop.orders-eu.key-0", "shop.orders.key-0"},
+		},
+		{
+			name:     "other RequestReply with a dot in its name",
+			existing: "shop.orders.eu.key-0",
+			want:     []string{"shop.orders.eu.key-0", "shop.orders.key-0"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			secret := NewSecret(secretName, system.Namespace(),
+				WithSecretData(map[string][]byte{tt.existing: make([]byte, 32)}))
+			listers := NewListers([]runtime.Object{secret})
+			ctx, kubeClient := fakekubeclient.With(context.Background(), secret)
+			r := &Reconciler{
+				kubeClient:   kubeClient,
+				secretLister: listers.GetSecretLister(),
+			}
+
+			if err := r.reconcileAesSecret(ctx, NewRequestReply("orders", "shop")); err != nil {
+				t.Fatalf("reconcileAesSecret() = %v", err)
+			}
+
+			got, err := kubeClient.CoreV1().Secrets(system.Namespace()).Get(ctx, secretName, metav1.GetOptions{})
+			if err != nil {
+				t.Fatalf("failed to get secret: %v", err)
+			}
+			if diff := cmp.Diff(tt.want, slices.Sorted(maps.Keys(got.Data))); diff != "" {
+				t.Errorf("unexpected keys in the secret (-want, +got):\n%s", diff)
+			}
+		})
+	}
 }

@@ -369,7 +369,7 @@ func aesSecretKey(rr *v1alpha1.RequestReply, idx int) string {
 }
 
 func keyIsForRequestReply(name string, rr *v1alpha1.RequestReply) bool {
-	return strings.HasPrefix(name, fmt.Sprintf("%s.%s", rr.Namespace, rr.Name))
+	return strings.HasPrefix(name, fmt.Sprintf("%s.%s.key-", rr.Namespace, rr.Name))
 }
 
 func triggerName(rr *v1alpha1.RequestReply, idx, totalReplicas int) string {
