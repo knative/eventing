@@ -33,6 +33,7 @@ import (
 	configmapinformer "knative.dev/pkg/client/injection/kube/informers/core/v1/configmap/filtered"
 	filteredFactory "knative.dev/pkg/client/injection/kube/informers/factory/filtered"
 
+	cloudevents "github.com/cloudevents/sdk-go/v2"
 	"github.com/cloudevents/sdk-go/v2/binding"
 	cehttp "github.com/cloudevents/sdk-go/v2/protocol/http"
 	"go.uber.org/zap"
@@ -278,6 +279,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	jobName := toJobName(ref.Name, event.Source(), event.ID())
 	logger.Debug("Getting job for event", zap.String("URI", r.RequestURI), zap.String("jobName", jobName))
 
+	eventBytes, err := event.MarshalJSON()
+	if err != nil {
+		logger.Info("Failed to marshal event", zap.Error(err))
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+
 	jobs, err := h.k8s.BatchV1().Jobs(js.GetNamespace()).List(r.Context(), metav1.ListOptions{
 		LabelSelector: jobLabelSelector(ref, jobName),
 		Limit:         1,
@@ -288,15 +296,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(jobs.Items) > 0 {
-		w.Header().Add("Location", locationHeader(ref, event.Source(), event.ID()))
-		w.WriteHeader(http.StatusAccepted)
-		return
-	}
-
-	eventBytes, err := event.MarshalJSON()
-	if err != nil {
-		logger.Info("Failed to marshal event", zap.Error(err))
-		w.WriteHeader(http.StatusInternalServerError)
+		// The secret is missing if creating it failed the first time.
+		h.createSecret(ctx, w, ref, event, eventBytes, &jobs.Items[0])
 		return
 	}
 
@@ -374,23 +375,39 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if apierrors.IsAlreadyExists(err) {
 		logger.Debug("Job already exists", zap.String("URI", r.RequestURI), zap.String("jobName", jobName))
+
+		createdJob, err = h.k8s.BatchV1().Jobs(ref.Namespace).Get(r.Context(), jobName, metav1.GetOptions{})
+		if err != nil {
+			logger.Warn("Failed to get job", zap.Error(err))
+
+			w.Header().Add("Reason", err.Error())
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
 	}
+
+	h.createSecret(ctx, w, ref, event, eventBytes, createdJob)
+}
+
+// createSecret creates the secret with the event for the given job, if it doesn't exist yet.
+func (h *Handler) createSecret(ctx context.Context, w http.ResponseWriter, ref types.NamespacedName, event *cloudevents.Event, eventBytes []byte, job *batchv1.Job) {
+	logger := logging.FromContext(ctx).Desugar()
 
 	secret := &corev1.Secret{
 		TypeMeta: metav1.TypeMeta{},
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      jobName,
+			Name:      job.Name,
 			Namespace: ref.Namespace,
 			Labels: map[string]string{
-				sinks.JobSinkIDLabel:   jobName,
+				sinks.JobSinkIDLabel:   job.Name,
 				sinks.JobSinkNameLabel: ref.Name,
 			},
 			OwnerReferences: []metav1.OwnerReference{
 				{
 					APIVersion:         "batch/v1",
 					Kind:               "Job",
-					Name:               createdJob.Name,
-					UID:                createdJob.UID,
+					Name:               job.Name,
+					UID:                job.UID,
 					Controller:         ptr.Bool(true),
 					BlockOwnerDeletion: ptr.Bool(false),
 				},
@@ -402,12 +419,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logger.Debug("Creating secret for event",
-		zap.String("URI", r.RequestURI),
-		zap.String("jobName", jobName),
+		zap.String("jobName", job.Name),
 		zap.Any("secret.metadata", secret.ObjectMeta),
 	)
 
-	_, err = h.k8s.CoreV1().Secrets(ref.Namespace).Create(r.Context(), secret, metav1.CreateOptions{})
+	_, err := h.k8s.CoreV1().Secrets(ref.Namespace).Create(ctx, secret, metav1.CreateOptions{})
 	if err != nil && !apierrors.IsAlreadyExists(err) {
 		logger.Warn("Failed to create secret", zap.Error(err))
 
@@ -416,7 +432,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if apierrors.IsAlreadyExists(err) {
-		logger.Debug("Secret already exists", zap.String("URI", r.RequestURI), zap.String("jobName", jobName))
+		logger.Debug("Secret already exists", zap.String("jobName", job.Name))
 	}
 
 	w.Header().Add("Location", locationHeader(ref, event.Source(), event.ID()))
