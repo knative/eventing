@@ -145,12 +145,11 @@ func (s *StatefulSetScheduler) Promote(b reconciler.Bucket, enq func(reconciler.
 	defer s.isLeader.Store(true)
 
 	if v, ok := s.autoscaler.(reconciler.LeaderAware); ok {
-		return v.Promote(b, enq)
+		if err := v.Promote(b, enq); err != nil {
+			return err
+		}
 	}
-	if err := s.initReserved(); err != nil {
-		return err
-	}
-	return nil
+	return s.initReserved()
 }
 
 func (s *StatefulSetScheduler) initReserved() error {

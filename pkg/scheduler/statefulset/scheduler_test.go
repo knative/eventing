@@ -871,6 +871,62 @@ func TestStatefulsetScheduler(t *testing.T) {
 	}
 }
 
+// TestPromoteKeepsPlacements checks that a new leader takes the placements that are already
+// committed into account, also when it has an autoscaler that is leader aware.
+func TestPromoteKeepsPlacements(t *testing.T) {
+	ctx, _ := tscheduler.SetupFakeContext(t)
+
+	const replicas, capacity = int32(2), int32(10)
+	_, err := kubeclient.Get(ctx).AppsV1().StatefulSets(testNs).Create(ctx, tscheduler.MakeStatefulset(testNs, sfsName, replicas), metav1.CreateOptions{})
+	if err != nil {
+		t.Fatal("unexpected error", err)
+	}
+	podlist := make([]runtime.Object, 0, replicas)
+	for i := int32(0); i < replicas; i++ {
+		pod, err := kubeclient.Get(ctx).CoreV1().Pods(testNs).Create(ctx, tscheduler.MakePod(testNs, sfsName+"-"+fmt.Sprint(i), "node"+fmt.Sprint(i)), metav1.CreateOptions{})
+		if err != nil {
+			t.Fatal("unexpected error", err)
+		}
+		podlist = append(podlist, pod)
+	}
+
+	// pod 0 is full, the vreplicas of the other vpod are on pod 1.
+	vpodClient := tscheduler.NewVPodClient()
+	full := vpodClient.Create(vpodNamespace, vpodName+"-full", capacity, []duckv1alpha1.Placement{{PodName: sfsName + "-0", VReplicas: capacity}})
+	other := vpodClient.Create(vpodNamespace, vpodName+"-other", 2, []duckv1alpha1.Placement{{PodName: sfsName + "-1", VReplicas: 2}})
+
+	lsp := listers.NewListers(podlist)
+	scaleCache := scheduler.NewScaleCache(ctx, testNs, kubeclient.Get(ctx).AppsV1().StatefulSets(testNs), scheduler.ScaleCacheConfig{RefreshPeriod: time.Minute * 5})
+	sa := state.NewStateBuilder(sfsName, vpodClient.List, capacity, lsp.GetPodLister().Pods(testNs), scaleCache)
+	cfg := &Config{
+		StatefulSetNamespace: testNs,
+		StatefulSetName:      sfsName,
+		VPodLister:           vpodClient.List,
+		PodCapacity:          capacity,
+	}
+	s := newStatefulSetScheduler(ctx, cfg, sa, newAutoscaler(cfg, sa, scaleCache))
+	if err := s.Promote(reconciler.UniversalBucket(), func(reconciler.Bucket, types.NamespacedName) {}); err != nil {
+		t.Fatal("unexpected error", err)
+	}
+
+	want := map[types.NamespacedName]map[string]int32{
+		full.GetKey():  {sfsName + "-0": capacity},
+		other.GetKey(): {sfsName + "-1": 2},
+	}
+	if got := s.Reserved(); !reflect.DeepEqual(want, got) {
+		t.Errorf("reserved after promotion: got %v, want %v", got, want)
+	}
+
+	// Nothing has changed, so the placements must stay as they are.
+	placements, err := s.Schedule(ctx, other)
+	if err != nil {
+		t.Fatal("unexpected error", err)
+	}
+	if !reflect.DeepEqual(placements, other.GetPlacements()) {
+		t.Errorf("placements: got %v, want %v", placements, other.GetPlacements())
+	}
+}
+
 func BenchmarkSchedule(b *testing.B) {
 	ctx, _ := tscheduler.SetupFakeContext(b)
 
