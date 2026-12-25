@@ -4,15 +4,15 @@ metadata:
   name: eventing-integrations-images
   namespace: knative-eventing
   labels:
-    app.kubernetes.io/version: "v20260724-f5a1821"
+    app.kubernetes.io/version: "v20261225-0ce0e83"
 data:
-  timer-source: gcr.io/knative-nightly/timer-source@sha256:a45ab871e8e1967af3ea5417f4b0efa6219e79b22e7ea20608d73197e1178405
-  aws-s3-source: gcr.io/knative-nightly/aws-s3-source@sha256:e09c6a789d692f08c6f79f9c96fc8b56527986cf03e5691421b4e562e87ce6a0
-  aws-sqs-sink: gcr.io/knative-nightly/aws-sqs-sink@sha256:e5421e3caa520caf17721a854ada6b60740e58c9bbde5cc63a05fc68c6ea3c09
-  aws-ddb-streams-source: gcr.io/knative-nightly/aws-ddb-streams-source@sha256:e60c5939a2a7352d6595e6dcdbd663d4b22520d6f67a12ef13951a2b336bbc68
-  aws-sns-sink: gcr.io/knative-nightly/aws-sns-sink@sha256:65ff81712bbe71ce476eb64fd86c8f9b2d454585751206d21e52ff36f641d459
-  aws-sqs-source: gcr.io/knative-nightly/aws-sqs-source@sha256:77220baa06b94ed25cca5009daea7c701d363dda61a4061c415727d42b27ea70
-  aws-eventbridge-sink: gcr.io/knative-nightly/aws-eventbridge-sink@sha256:94d658b41cd6e3c04a9b96ef31496d57afb908afc4ec3b4742e2b952d7ea2a0c
-  aws-s3-sink: gcr.io/knative-nightly/aws-s3-sink@sha256:6d33993e7fccffe20cb7722d6b05474f499de3de50e58338c2f424a8d24c4692
-  log-sink: gcr.io/knative-nightly/log-sink@sha256:99116592052b6eb73a542b9edabe7b230cb6971aec173672bf6a9b3182c3b5f6
-  jsonata-transformer: gcr.io/knative-nightly/jsonata-transformer@sha256:1e3decfdb1cabc187fe3f8b20c2f256291f8c5f2608bde5bc674b830628b5118
+  aws-s3-sink: gcr.io/knative-nightly/aws-s3-sink@sha256:14eeb19b136524c6bc0c57c66f7e188594c6eca71dfa3ee2f376ae711bdecccb
+  timer-source: gcr.io/knative-nightly/timer-source@sha256:64c6d5c31a2194384655bc34517d90cd814918c9eb5dab73ca163171f1576e7a
+  aws-sqs-source: gcr.io/knative-nightly/aws-sqs-source@sha256:9dc9b6ca2be8754988a054049a1cad23433ff01cdbde6fa2e2f344e8991e56a4
+  aws-eventbridge-sink: gcr.io/knative-nightly/aws-eventbridge-sink@sha256:7b023df6bc7df25f6f8abc606ff03798727f38ad11de2ff5dbfbf9c8ead223c7
+  aws-s3-source: gcr.io/knative-nightly/aws-s3-source@sha256:1755cafabc80dbe0aa9b0e90d405248f2f55dcc0883b58ba7471307abf0af27c
+  aws-ddb-streams-source: gcr.io/knative-nightly/aws-ddb-streams-source@sha256:d92a50eeb47dbd05f3345a6ea9b7a6e6c761899091610607c3686491818b2d47
+  log-sink: gcr.io/knative-nightly/log-sink@sha256:6239f3a74b2aeaefbd979b86011b768e2a3d0d7c2245f8cd43cf9e157d15fc82
+  aws-sns-sink: gcr.io/knative-nightly/aws-sns-sink@sha256:6f04fe88420af4fee88d82e0c77fda160e5c74f8b85c96a296346205c4963a7e
+  jsonata-transformer: gcr.io/knative-nightly/jsonata-transformer@sha256:985a6aae9113ff91343d6c3b59ad3336ee4425780bf6e5c3b391edea1d4ddb9d
+  aws-sqs-sink: gcr.io/knative-nightly/aws-sqs-sink@sha256:51f3743ca57fb49d6b68ef08d32b4fbc7512c3cb032249494e2144b8cee06c75
