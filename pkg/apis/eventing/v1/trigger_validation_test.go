@@ -918,7 +918,15 @@ func TestFilterSpecValidation(t *testing.T) {
 			{
 				CESQL: "this is wrong",
 			}},
-		want: apis.ErrInvalidValue("this is wrong", "cesql", "parse error: syntax error: ").ViaFieldIndex("filters", 0),
+		want: apis.ErrInvalidValue("this is wrong", "cesql", "parse error: syntax error at 1:5: mismatched input 'is' expecting <EOF>").ViaFieldIndex("filters", 0),
+	}, {
+		name: "CE SQL with trailing semicolon",
+		filters: []SubscriptionsAPIFilter{
+			{
+				CESQL: "type = 'a';",
+			},
+		},
+		want: apis.ErrInvalidValue("type = 'a';", "cesql", "parse error: syntax error at 1:10: token recognition error at: ';'").ViaFieldIndex("filters", 0),
 	}, {
 		name: "Valid CE SQL expression",
 		filters: []SubscriptionsAPIFilter{

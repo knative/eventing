@@ -23,25 +23,35 @@ func (p *Parser) Parse(input string) (v2.Expression, error) {
 	var is antlr.CharStream = antlr.NewInputStream(input)
 	is = NewCaseChangingStream(is, true)
 
+	collectingErrorListener := errorListener{}
+
 	// Create the JSON Lexer
 	lexer := gen.NewCESQLParserLexer(is)
+	lexer.RemoveErrorListeners()
+	lexer.AddErrorListener(&collectingErrorListener)
 	var stream antlr.TokenStream = antlr.NewCommonTokenStream(lexer, antlr.TokenDefaultChannel)
 
 	// Create the JSON Parser
 	antlrParser := gen.NewCESQLParserParser(stream)
 	antlrParser.RemoveErrorListeners()
-	collectingErrorListener := errorListener{}
 	antlrParser.AddErrorListener(&collectingErrorListener)
+
+	tree := antlrParser.Cesql()
+
+	// On a syntax error the tree is incomplete, so don't visit it
+	if len(collectingErrorListener.errs) > 0 {
+		return nil, sqlerrors.NewParseError(collectingErrorListener.errs)
+	}
 
 	// Finally walk the tree
 	visitor := expressionVisitor{}
-	result := antlrParser.Cesql().Accept(&visitor)
+	result := tree.Accept(&visitor)
 
-	if result == nil {
-		return nil, sqlerrors.NewParseError(append(collectingErrorListener.errs, visitor.parsingErrors...))
+	if result == nil || len(visitor.parsingErrors) > 0 {
+		return nil, sqlerrors.NewParseError(visitor.parsingErrors)
 	}
 
-	return result.(v2.Expression), sqlerrors.NewParseError(append(collectingErrorListener.errs, visitor.parsingErrors...))
+	return result.(v2.Expression), nil
 }
 
 type errorListener struct {
@@ -50,7 +60,7 @@ type errorListener struct {
 }
 
 func (d *errorListener) SyntaxError(recognizer antlr.Recognizer, offendingSymbol interface{}, line, column int, msg string, e antlr.RecognitionException) {
-	d.errs = append(d.errs, fmt.Errorf("syntax error: %v", e.GetMessage()))
+	d.errs = append(d.errs, fmt.Errorf("syntax error at %d:%d: %s", line, column, msg))
 }
 
 var defaultParser = Parser{}

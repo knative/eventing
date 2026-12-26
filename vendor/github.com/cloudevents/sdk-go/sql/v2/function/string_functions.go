@@ -8,6 +8,7 @@ package function
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	cesql "github.com/cloudevents/sdk-go/sql/v2"
 	sqlerrors "github.com/cloudevents/sdk-go/sql/v2/errors"
@@ -20,7 +21,7 @@ var LengthFunction function = function{
 	variadicArgs: nil,
 	returnType:   cesql.IntegerType,
 	fn: func(event cloudevents.Event, i []interface{}) (interface{}, error) {
-		return int32(len(i[0].(string))), nil
+		return int32(utf8.RuneCountInString(i[0].(string))), nil
 	},
 }
 
@@ -90,18 +91,19 @@ var LeftFunction function = function{
 	fixedArgs:  []cesql.Type{cesql.StringType, cesql.IntegerType},
 	returnType: cesql.StringType,
 	fn: func(event cloudevents.Event, i []interface{}) (interface{}, error) {
-		str := i[0].(string)
+		x := i[0].(string)
+		str := []rune(x)
 		y := int(i[1].(int32))
 
 		if y > len(str) {
-			return str, nil
+			return x, nil
 		}
 
 		if y < 0 {
-			return str, sqlerrors.NewFunctionEvaluationError(fmt.Errorf("LEFT y argument is < 0: %d", y))
+			return x, sqlerrors.NewFunctionEvaluationError(fmt.Errorf("LEFT y argument is < 0: %d", y))
 		}
 
-		return str[0:y], nil
+		return string(str[0:y]), nil
 	},
 }
 
@@ -110,18 +112,19 @@ var RightFunction function = function{
 	fixedArgs:  []cesql.Type{cesql.StringType, cesql.IntegerType},
 	returnType: cesql.StringType,
 	fn: func(event cloudevents.Event, i []interface{}) (interface{}, error) {
-		str := i[0].(string)
+		x := i[0].(string)
+		str := []rune(x)
 		y := int(i[1].(int32))
 
 		if y > len(str) {
-			return str, nil
+			return x, nil
 		}
 
 		if y < 0 {
-			return str, sqlerrors.NewFunctionEvaluationError(fmt.Errorf("RIGHT y argument is < 0: %d", y))
+			return x, sqlerrors.NewFunctionEvaluationError(fmt.Errorf("RIGHT y argument is < 0: %d", y))
 		}
 
-		return str[len(str)-y:], nil
+		return string(str[len(str)-y:]), nil
 	},
 }
 
@@ -130,7 +133,7 @@ var SubstringFunction function = function{
 	fixedArgs:  []cesql.Type{cesql.StringType, cesql.IntegerType},
 	returnType: cesql.StringType,
 	fn: func(event cloudevents.Event, i []interface{}) (interface{}, error) {
-		str := i[0].(string)
+		str := []rune(i[0].(string))
 		pos := int(i[1].(int32))
 
 		if pos == 0 {
@@ -148,7 +151,7 @@ var SubstringFunction function = function{
 			beginning = pos - 1
 		}
 
-		return str[beginning:], nil
+		return string(str[beginning:]), nil
 	},
 }
 
@@ -157,9 +160,13 @@ var SubstringWithLengthFunction function = function{
 	fixedArgs:  []cesql.Type{cesql.StringType, cesql.IntegerType, cesql.IntegerType},
 	returnType: cesql.StringType,
 	fn: func(event cloudevents.Event, i []interface{}) (interface{}, error) {
-		str := i[0].(string)
+		str := []rune(i[0].(string))
 		pos := int(i[1].(int32))
 		length := int(i[2].(int32))
+
+		if length < 0 {
+			return "", sqlerrors.NewFunctionEvaluationError(fmt.Errorf("SUBSTRING invalid len argument: %d", length))
+		}
 
 		if pos == 0 {
 			return "", nil
@@ -177,12 +184,12 @@ var SubstringWithLengthFunction function = function{
 		}
 
 		var end int
-		if beginning+length > len(str) {
+		if length > len(str)-beginning {
 			end = len(str)
 		} else {
 			end = beginning + length
 		}
 
-		return str[beginning:end], nil
+		return string(str[beginning:end]), nil
 	},
 }
