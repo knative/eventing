@@ -329,7 +329,7 @@ func TestEventPolicySpecValidationWithOIDCAuthenticationFeatureFlagEnabled(t *te
 			},
 			want: func() *apis.FieldError {
 
-				return apis.ErrInvalidValue("type LIKE id", "cesql", "parse error: syntax error: |failed to parse LIKE expression: the pattern was not a string literal").
+				return apis.ErrInvalidValue("type LIKE id", "cesql", "parse error: syntax error at 1:10: mismatched input 'id' expecting {DQUOTED_STRING_LITERAL, SQUOTED_STRING_LITERAL}").
 					ViaFieldIndex("filters", 0).
 					ViaField("spec")
 			}(),

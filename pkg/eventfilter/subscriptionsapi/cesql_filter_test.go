@@ -86,3 +86,9 @@ func TestCESQLFilter(t *testing.T) {
 		})
 	}
 }
+
+func TestCESQLFilterRejectsTrailingSemicolon(t *testing.T) {
+	if _, err := NewCESQLFilter("type = 'a';"); err == nil {
+		t.Error("NewCESQLFilter() error = nil, want parse error for trailing semicolon")
+	}
+}
