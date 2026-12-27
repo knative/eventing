@@ -20,8 +20,10 @@ import (
 	"testing"
 
 	"k8s.io/apimachinery/pkg/api/validation"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
+	sinksv "knative.dev/eventing/pkg/apis/sinks/v1alpha1"
 	"knative.dev/eventing/pkg/utils"
 )
 
@@ -156,5 +158,30 @@ func TestParseLocationRejectsUnescapedSourceSlashes(t *testing.T) {
 	_, _, _, err := parseLocation("/namespaces/test-namespace/name/job-sink/sources/https://example.com/source/ids/event-id")
 	if err == nil {
 		t.Fatal("expected error for malformed location")
+	}
+}
+
+func TestJobOwnerReferenceKind(t *testing.T) {
+	js := &sinksv.JobSink{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "my-sink",
+			Namespace: "default",
+			UID:       types.UID("sink-uid"),
+		},
+	}
+
+	ref := jobOwnerReference(js)
+
+	if ref.APIVersion != "sinks.knative.dev/v1alpha1" {
+		t.Errorf("unexpected APIVersion: %q", ref.APIVersion)
+	}
+	if ref.Kind != "JobSink" {
+		t.Errorf("unexpected Kind: %q, want JobSink", ref.Kind)
+	}
+	if ref.Name != "my-sink" || ref.UID != "sink-uid" {
+		t.Errorf("unexpected owner identity: %#v", ref)
+	}
+	if ref.Controller == nil || !*ref.Controller {
+		t.Errorf("expected Controller=true")
 	}
 }
