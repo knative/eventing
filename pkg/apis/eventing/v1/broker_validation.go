@@ -98,6 +98,21 @@ func (b *Broker) CheckImmutableFields(ctx context.Context, original *Broker) *ap
 		return nil
 	}
 
+	err := b.diffImmutableFields(original)
+	if err == nil {
+		return nil
+	}
+
+	// A Broker that missed the defaulting webhook at creation may be given those defaults later.
+	defaulted := original.DeepCopy()
+	defaulted.SetDefaults(ctx)
+	if b.diffImmutableFields(defaulted) == nil {
+		return nil
+	}
+	return err
+}
+
+func (b *Broker) diffImmutableFields(original *Broker) *apis.FieldError {
 	// Only Delivery options are mutable.
 	ignoreArguments := cmpopts.IgnoreFields(BrokerSpec{}, "Delivery")
 	if diff, err := kmp.ShortDiff(original.Spec, b.Spec, ignoreArguments); err != nil {

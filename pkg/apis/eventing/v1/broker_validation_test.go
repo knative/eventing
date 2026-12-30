@@ -19,6 +19,7 @@ package v1
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -412,6 +413,75 @@ func TestValidSpec(t *testing.T) {
 			got := test.spec.Validate(context.Background())
 			if diff := cmp.Diff(test.want.Error(), got.Error()); diff != "" {
 				t.Error("BrokerSpec.Validate (-want, +got) =", diff)
+			}
+		})
+	}
+}
+
+func TestValidateUpdateMissedDefaults(t *testing.T) {
+	const class = "MTChannelBasedBroker"
+	ref := func(namespace, name string) *duckv1.KReference {
+		return &duckv1.KReference{APIVersion: "v1", Kind: "ConfigMap", Namespace: namespace, Name: name}
+	}
+	broker := func(class string, config *duckv1.KReference) Broker {
+		b := Broker{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "ns"},
+			Spec:       BrokerSpec{Config: config},
+		}
+		if class != "" {
+			b.Annotations = map[string]string{BrokerClassAnnotationKey: class}
+		}
+		return b
+	}
+
+	tests := []struct {
+		name    string
+		old     Broker
+		new     Broker
+		wantErr string
+	}{{
+		name: "class and config filled in",
+		old:  broker("", nil),
+		new:  broker(class, ref("knative-eventing", "default")),
+	}, {
+		name: "config filled in",
+		old:  broker(class, nil),
+		new:  broker(class, ref("knative-eventing", "default")),
+	}, {
+		name: "config namespace filled in",
+		old:  broker(class, ref("", "custom")),
+		new:  broker(class, ref("ns", "custom")),
+	}, {
+		name: "still without config",
+		old:  broker(class, nil),
+		new:  broker(class, nil),
+	}, {
+		name:    "config other than the default",
+		old:     broker(class, nil),
+		new:     broker(class, ref("knative-eventing", "other")),
+		wantErr: "Immutable fields changed",
+	}, {
+		name:    "class other than the default",
+		old:     broker("", nil),
+		new:     broker("other", ref("knative-eventing", "default")),
+		wantErr: "Immutable fields changed",
+	}}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := config.ToContext(context.Background(), &config.Config{
+				Defaults: &config.Defaults{
+					ClusterDefaultConfig: &config.DefaultConfig{
+						DefaultBrokerClass: class,
+						BrokerConfig:       &config.BrokerConfig{KReference: ref("knative-eventing", "default")},
+					},
+				},
+			})
+			got := test.new.Validate(apis.WithinUpdate(ctx, &test.old))
+			switch {
+			case test.wantErr == "" && got != nil:
+				t.Errorf("Broker.Validate() = %v, want no error", got)
+			case test.wantErr != "" && !strings.Contains(got.Error(), test.wantErr):
+				t.Errorf("Broker.Validate() = %v, want %q", got, test.wantErr)
 			}
 		})
 	}
