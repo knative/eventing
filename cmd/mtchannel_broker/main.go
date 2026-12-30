@@ -44,6 +44,8 @@ func main() {
 
 		broker.NewController,
 
+		broker.NewDefaultingController,
+
 		mttrigger.NewController,
 	)
 }
