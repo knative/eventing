@@ -502,7 +502,6 @@ func bigString() string {
 	return b.String()
 }
 
-
 func TestPingSourceValidationNonObjectJSON(t *testing.T) {
 	tests := []struct {
 		name string
