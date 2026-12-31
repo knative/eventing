@@ -501,3 +501,46 @@ func bigString() string {
 	b.WriteString("\"")
 	return b.String()
 }
+
+func TestPingSourceValidationNonObjectJSON(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+	}{
+		{name: "array", data: `[1, 2, 3]`},
+		{name: "string", data: `"hello"`},
+		{name: "number", data: `42`},
+		{name: "boolean", data: `true`},
+		{name: "null", data: `null`},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			for _, useBase64 := range []bool{false, true} {
+				source := PingSource{
+					Spec: PingSourceSpec{
+						Schedule:    "*/2 * * * *",
+						ContentType: cloudevents.ApplicationJSON,
+						SourceSpec: duckv1.SourceSpec{
+							Sink: duckv1.Destination{
+								Ref: &duckv1.KReference{
+									APIVersion: "v1",
+									Kind:       "broker",
+									Name:       "default",
+								},
+							},
+						},
+					},
+				}
+				if useBase64 {
+					source.Spec.DataBase64 = base64.StdEncoding.EncodeToString([]byte(test.data))
+				} else {
+					source.Spec.Data = test.data
+				}
+				if err := source.Validate(context.Background()); err != nil {
+					t.Errorf("Validate() = %v, want nil", err)
+				}
+			}
+		})
+	}
+}

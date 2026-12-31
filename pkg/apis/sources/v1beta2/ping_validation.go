@@ -103,8 +103,8 @@ func (cs *PingSourceSpec) Validate(ctx context.Context) *apis.FieldError {
 }
 
 func validateJSON(str string) error {
-	var objmap map[string]interface{}
-	return json.Unmarshal([]byte(str), &objmap)
+	var value any
+	return json.Unmarshal([]byte(str), &value)
 }
 
 func validateDescriptor(spec string) *apis.FieldError {
