@@ -4,6 +4,6 @@ metadata:
   name: eventing-transformations-images
   namespace: knative-eventing
   labels:
-    app.kubernetes.io/version: "v20260724-f5a1821"
+    app.kubernetes.io/version: "v20270101-0ce0e83"
 data:
-  transform-jsonata: gcr.io/knative-nightly/transform-jsonata@sha256:41fe85ebd0445f5f175eddb6771f124515d8f1ca25cb473a11abc4c2a694a71c
+  transform-jsonata: gcr.io/knative-nightly/transform-jsonata@sha256:7900abdea2e6d48aa5e2cc2aebd3e9a7c66b67e008ea7eb39ba802cabd81df8e
