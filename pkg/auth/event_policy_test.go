@@ -993,6 +993,27 @@ func TestGetApplyingResourcesOfEventPolicyForGK(t *testing.T) {
 				"my-broker",
 			},
 		}, {
+			name:              "Empty but non-nil .spec.to matches everything in namespace",
+			eventPolicySpecTo: []v1alpha1.EventPolicySpecTo{},
+			gk: schema.GroupKind{
+				Group: "eventing.knative.dev",
+				Kind:  "Broker",
+			},
+			brokerObjects: []*eventingv1.Broker{
+				{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "my-broker",
+						Namespace: "my-ns",
+						Labels: map[string]string{
+							"key": "value",
+						},
+					},
+				},
+			},
+			want: []string{
+				"my-broker",
+			},
+		}, {
 			name: "Returns elements only once in slice",
 			eventPolicySpecTo: []v1alpha1.EventPolicySpecTo{
 				{

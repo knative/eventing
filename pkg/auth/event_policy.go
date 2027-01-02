@@ -115,7 +115,7 @@ func GetEventPoliciesForResource(lister listerseventingv1alpha1.EventPolicyListe
 func GetApplyingResourcesOfEventPolicyForGK(eventPolicy *v1alpha1.EventPolicy, gk schema.GroupKind, gkIndexer cache.Indexer) ([]string, error) {
 	applyingResources := map[string]struct{}{}
 
-	if eventPolicy.Spec.To == nil {
+	if len(eventPolicy.Spec.To) == 0 {
 		// empty .spec.to matches everything in namespace
 
 		err := cache.ListAllByNamespace(gkIndexer, eventPolicy.Namespace, labels.Everything(), func(i interface{}) {
